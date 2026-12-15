@@ -1,0 +1,29 @@
+[project]
+name = "weimian-memory"
+version = "0.1.0"
+description = "未眠记忆：替代旧系统的自研记忆服务"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.116",
+  "httpx>=0.28",
+  "uvicorn>=0.35",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.4", "pytest-asyncio>=1.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# 只打包服务本身；scripts / eval / tests 不进安装包
+[tool.setuptools.packages.find]
+include = ["weimian_memory*"]
+
+# 记忆页的静态资源
+[tool.setuptools.package-data]
+"weimian_memory.web" = ["assets/*.css", "assets/*.js"]

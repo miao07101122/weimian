@@ -1,0 +1,61 @@
+# 一键起真后端：记忆服务 + 记忆管理页。
+#
+#   cp .env.demo .env        # 改掉里面的 WEIMIAN_MEMORY_TOKEN（至少 16 位）
+#   docker compose up -d --build
+#   管理页  http://127.0.0.1:8080/memory/   （page 代理代为带令牌，只放行 /memory/ 和 /health）
+#   原始接口 http://127.0.0.1:8000          （要带 Authorization: Bearer <令牌>）
+#
+# 只需要 python:3.12-slim 一个基础镜像；page 代理复用记忆服务镜像。
+# 不配向量/重排/模型的 key 也能跑：搜索只按关键词，不做后台整理，不花钱。
+# 只想看前端？不用起这个，前端游客模式是纯静态的（见 README「在线体验」）。
+# 两个端口都只绑本机；要给别的机器访问请自己加鉴权、反向代理和 HTTPS。
+x-token: &token
+  WEIMIAN_MEMORY_TOKEN: ${WEIMIAN_MEMORY_TOKEN:?请先在 .env 里设置 WEIMIAN_MEMORY_TOKEN（至少 16 位），可从 .env.demo 复制}
+
+services:
+  memory:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${WEIMIAN_PIP_INDEX_URL:-}
+    image: weimian-memory:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *token
+      # 容器里数据目录固定是 /data（挂在下面的卷上），不跟 .env 里的路径走
+      WEIMIAN_MEMORY_DATA: /data
+    ports:
+      - "127.0.0.1:${WEIMIAN_MEMORY_PORT:-8000}:8000"
+    volumes:
+      - memory-data:/data
+
+  page:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${WEIMIAN_PIP_INDEX_URL:-}
+    image: weimian-memory:local
+    restart: unless-stopped
+    depends_on:
+      memory:
+        condition: service_healthy
+    environment:
+      <<: *token
+      MEMORY_URL: http://memory:8000
+    command: ["uvicorn", "--app-dir", "/proxy", "page_proxy:app", "--host", "0.0.0.0", "--port", "8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    ports:
+      - "127.0.0.1:${WEIMIAN_PAGE_PORT:-8080}:8080"
+    volumes:
+      - ./docker/page_proxy.py:/proxy/page_proxy.py:ro
+
+volumes:
+  memory-data:

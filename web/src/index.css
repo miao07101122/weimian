@@ -1,0 +1,100 @@
+@import './themes.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary-hue: 245;
+  --primary-sat: 25%;
+  --primary-lightness: 65%;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* 顶栏让开安全区和外壳的时间栏（约 1.5rem）。 */
+  --chrome-top: calc(var(--safe-top) + 1.5rem);
+  --app-height: 100dvh;
+  --app-font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: var(--app-height);
+  min-height: var(--app-height);
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: rgb(var(--c-page));
+  color: rgb(var(--c-text));
+  font-family: var(--app-font);
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 160, 0.3);
+  border-radius: 999px;
+}
+
+.pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+@keyframes appEnterFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 整理桌面时图标轻轻晃 */
+@keyframes homeWiggle {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+@keyframes homeWiggleSoft {
+  0%, 100% { transform: rotate(-0.35deg); }
+  50% { transform: rotate(0.35deg); }
+}
+.home-wiggle { animation: homeWiggle 0.26s ease-in-out infinite; }
+.home-wiggle-soft { animation: homeWiggleSoft 0.34s ease-in-out infinite; }
+.home-wiggle:nth-child(2n) { animation-delay: -0.13s; }
+@media (prefers-reduced-motion: reduce) {
+  .home-wiggle, .home-wiggle-soft { animation: none; }
+}
+.home-swap-target > * { outline: 2px solid rgba(91, 72, 51, 0.35); outline-offset: 3px; border-radius: 1.2rem; }
+
+/* 夜间：深色按钮（stone-900/800 底）在夜间翻成浅色，上面的字跟着翻深；其余 text-white 保持白。 */
+:root[data-theme='dark'] .text-white { color: #fff; }
+:root[data-theme='dark'] :is(.bg-stone-900, .bg-stone-800, .bg-ink).text-white { color: rgb(var(--c-surface)); }
+:root[data-theme='dark'] img { filter: brightness(0.92); }

@@ -1,0 +1,14 @@
+# 含小满真实生活内容的测试集，只放本机，不进仓库
+eval/*_private.*
+*.sqlite3
+*.db
+.venv/
+__pycache__/
+.env
+eval/cache_private/
+data_private/
+demo-out/
+
+# 测试和 Python 运行产生的缓存
+.pytest_cache/
+*.pyc

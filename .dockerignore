@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.pytest_cache
+**/__pycache__
+*.pyc
+.env
+*.sqlite3
+*.db
+web
+docs
+eval
+tests
+scripts
+demo-out
+data_private
