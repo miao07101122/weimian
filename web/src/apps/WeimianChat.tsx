@@ -1,5 +1,6 @@
 import { chatDay, chatTime } from '../lib/chatDay';
 import { isGuestMode } from '../guest/store';
+import { hasModelLink } from '../guest/modelLink';
 import { isTurnEnd } from '../lib/chatTurns';
 import { useChatTimezone } from '../lib/useChatTimezone';
 import {useCodeTaskReports} from '../components/useCodeTaskReports';
@@ -700,6 +701,7 @@ const WeimianChat: React.FC = () => {
       {selectingMessages && <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl bg-white p-2 shadow-sm"><span className="min-w-0 flex-1 px-2 text-xs text-stone-500">已选择 {selectedMessageIds.size} 条</span><button type="button" onClick={()=>setSelectedMessageIds(new Set(messages.filter(item=>item.status!=='streaming').map(item=>item.id)))} className="rounded-xl bg-stone-100 px-3 py-2 text-xs">全选本页</button><button type="button" disabled={!selectedMessageIds.size||Boolean(messageActionId)} onClick={()=>void deleteSelectedMessages()} className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-35">批量删除</button></div>}
       {error && <div className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"><span className="min-w-0 flex-1">{error}</span>{!sending&&lastSentRef.current&&<button type="button" onClick={()=>void retryLast()} className="flex shrink-0 items-center gap-1 rounded-lg bg-white px-2 py-1 font-semibold"><ArrowClockwise size={12}/>重试</button>}</div>}
       {queuedCount > 0 && <p className="shrink-0 bg-white/90 px-4 pt-2 text-[10px] text-accent-600">已有 {queuedCount} 条消息等待回复；你可以继续发，想让{names.companion}回答时再点回复键。</p>}
+      {isGuestMode() && !hasModelLink() && <p role="note" className="shrink-0 bg-amber-50 px-4 py-2 text-center text-[11px] leading-4 text-amber-800">纯前端演示：现在是浏览器本地模拟回复。想体验真模型，请到「服务器设置 → 模型接入」填入你自己的 API Key（不会上传，只存在你这台设备）。</p>}
       {replyingTo&&<div className="mx-3 flex items-center gap-2 border-l-2 border-accent-400 bg-accent-50 px-3 py-2 text-[11px] text-stone-500"><span className="min-w-0 flex-1 truncate">回复：{replyingTo.content}</span><button type="button" onClick={()=>setReplyingTo(null)}><X size={14}/></button></div>}
       <form onSubmit={send} className="shrink-0 border-t border-stone-200 bg-white/90 px-3 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl flex gap-2">
         <div className="relative flex min-w-0 flex-1 items-end gap-2">
