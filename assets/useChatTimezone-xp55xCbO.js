@@ -1,0 +1,1 @@
+import{c as t,W as o}from"./index-Co4n1APe.js";function c(a){const[n,s]=t.useState("Asia/Shanghai");return t.useEffect(()=>{let e=!0;return o.settings().then(i=>{e&&s(i.timezone||"Asia/Shanghai")}).catch(()=>{}),()=>{e=!1}},[a]),n}export{c as u};
