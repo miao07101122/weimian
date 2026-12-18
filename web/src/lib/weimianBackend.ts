@@ -77,7 +77,8 @@ export type CollaborationMessage = { id: string; author: 'user' | 'companion' | 
 export type CollaborationMemoryEntry = { id: string; content: string; source: 'user' | 'companion' | 'codex'; status: 'candidate' | 'confirmed' | 'rejected'; created_at: number; updated_at: number };
 export type CollaborationRoom = { id: string; title: string; messages: CollaborationMessage[]; memory_entries: CollaborationMemoryEntry[]; participants: { id: string; name: string; online: boolean }[] };
 export type GroupChatSyncMessage = { id: string | number; group_id: string; group_name?: string; sender_id?: string; sender_name?: string; role?: string; type?: string; content: string; metadata?: Record<string, unknown>; timestamp: number };
-export type WeimianSticker = { id: string; name: string; url: string; description?: string };
+export type WeimianSticker = { id: string; name: string; url: string; description?: string; category?: string };
+export type WeimianStickerList = { items: WeimianSticker[]; categories?: string[] };
 export type WeimianQuoteMessage = { id: string; deleted?: boolean; conversation_id?: string; role?: 'user' | 'assistant'; content?: string; content_type?: string; created_at?: number };
 export type WeimianQuote = { id: string; title: string; created_at: number; count: number; date: string | null; conversation_id: string | null; messages?: WeimianQuoteMessage[]; names?: { companion: string; user: string } };
 export type WeimianAttachment = { id: string; name: string; media_type: string; size: number; sha256: string; url: string };
@@ -154,6 +155,15 @@ const errorMessage = async (response: Response): Promise<string> => {
   } catch {
     return `请求失败（${response.status}）`;
   }
+};
+
+/** 上传表情包专用：代理层（nginx）返回的不是 JSON 时，给一句看得懂的中文。 */
+const uploadErrorMessage = async (response: Response): Promise<string> => {
+  if (response.status === 413) return '图片太大，服务器没收（最大 2MB）。';
+  if (response.status === 502 || response.status === 503 || response.status === 504) return '服务器暂时没连上，等一会儿再试。';
+  if (response.status === 401) return '登录已过期，刷新页面重新登录后再传。';
+  if (response.status === 403) return '没有通过安全校验，刷新页面后再试一次。';
+  return errorMessage(response);
 };
 
 /** 接口报错：message 是给人看的那句，status/body 留给需要按情况处理的页面（比如 409 时给的候选）。 */
@@ -274,11 +284,31 @@ export const WeimianBackend = {
   quotes(query = ''): Promise<{ items: WeimianQuote[]; names: { companion: string; user: string } }> { return request(`/api/quotes${query ? `?q=${encodeURIComponent(query)}` : ''}`); },
   quote(id: string): Promise<WeimianQuote> { return request(`/api/quotes/${encodeURIComponent(id)}`); },
   deleteQuote(id: string): Promise<void> { return request(`/api/quotes/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
-  stickers(): Promise<{ items: WeimianSticker[] }> { return request('/api/app/stickers'); },
-  saveStickers(items: WeimianSticker[]): Promise<{ items: WeimianSticker[] }> { return request('/api/app/stickers', { method: 'PUT', body: JSON.stringify(items.map(({ id, name, url, description }) => ({ id, name, url, description: description || '' }))) }); },
-  async uploadSticker(file: File, name: string, description: string): Promise<{ item: WeimianSticker; items: WeimianSticker[] }> { if (!csrfToken) await refreshCsrfToken(); const form = new FormData(); form.append('file', file); form.append('name', name); form.append('description', description); const response = await fetch('/api/app/stickers/upload', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken }, body: form }); if (!response.ok) throw new Error(await errorMessage(response)); return response.json(); },
-  updateSticker(id: string, patch: { name?: string; description?: string }): Promise<{ item: WeimianSticker; items: WeimianSticker[] }> { return request(`/api/app/stickers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }); },
-  deleteSticker(id: string): Promise<{ items: WeimianSticker[] }> { return request(`/api/app/stickers/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  stickers(): Promise<WeimianStickerList> { return request('/api/app/stickers'); },
+  /** 前端关键步骤/异常写进后端日志（只传文字）；失败也不抛，不影响界面。 */
+  clientLog(event: string, detail = ''): Promise<void> { return request<unknown>('/api/app/client-log', { method: 'POST', body: JSON.stringify({ event, detail: detail.slice(0, 600), page: (typeof location !== 'undefined' ? location.pathname : '').slice(0, 120) }) }).then(() => undefined, () => undefined); },
+  saveStickers(items: WeimianSticker[]): Promise<WeimianStickerList> { return request('/api/app/stickers', { method: 'PUT', body: JSON.stringify(items.map(({ id, name, url, description, category }) => ({ id, name, url, description: description || '', category: category || '' }))) }); },
+  async uploadSticker(file: File, name: string, description: string, category?: string): Promise<WeimianStickerList & { item: WeimianSticker }> {
+    const form = new FormData(); form.append('file', file); form.append('name', name); form.append('description', description); if (category) form.append('category', category);
+    for (let attempt = 0; ; attempt += 1) {
+      if (!csrfToken) await refreshCsrfToken();
+      const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60_000);
+      let response: Response;
+      try { response = await fetch('/api/app/stickers/upload', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken }, body: form, signal: controller.signal }); }
+      catch { throw new Error(controller.signal.aborted ? '上传超时了（网络太慢），图片没传上去，再试一次。' : '网络连接失败，图片没传上去，检查网络后再试。'); }
+      finally { clearTimeout(timer); }
+      if (response.status === 403 && attempt === 0 && await refreshCsrfToken()) continue;
+      if (!response.ok) throw new Error(await uploadErrorMessage(response));
+      return response.json();
+    }
+  },
+  updateSticker(id: string, patch: { name?: string; description?: string; category?: string }): Promise<WeimianStickerList & { item: WeimianSticker }> { return request(`/api/app/stickers/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }); },
+  deleteSticker(id: string): Promise<WeimianStickerList> { return request(`/api/app/stickers/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  createStickerCategory(name: string): Promise<WeimianStickerList> { return request('/api/app/stickers/categories', { method: 'POST', body: JSON.stringify({ name }) }); },
+  renameStickerCategory(name: string, newName: string): Promise<WeimianStickerList> { return request(`/api/app/stickers/categories/${encodeURIComponent(name)}`, { method: 'PATCH', body: JSON.stringify({ name: newName }) }); },
+  deleteStickerCategory(name: string): Promise<WeimianStickerList> { return request(`/api/app/stickers/categories/${encodeURIComponent(name)}`, { method: 'DELETE' }); },
+  assignStickers(ids: string[], category: string): Promise<WeimianStickerList & { changed: number }> { return request('/api/app/stickers/categories/assign', { method: 'POST', body: JSON.stringify({ ids, category }) }); },
+  autoCategorizeStickers(): Promise<WeimianStickerList & { changed: number; unmatched: number }> { return request('/api/app/stickers/auto-categorize', { method: 'POST' }); },
   async uploadAttachment(file: File): Promise<WeimianAttachment> { if (!csrfToken) await refreshCsrfToken(); const form = new FormData(); form.append('file', file); const response = await fetch('/api/attachments', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken }, body: form }); if (!response.ok) throw new Error(await errorMessage(response)); return response.json(); },
 
   updateCompanionProfile(profile: Pick<WeimianCompanionProfile, 'name' | 'persona' | 'user_name'>): Promise<{ ok: boolean }> {
