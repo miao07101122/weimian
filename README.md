@@ -7,7 +7,7 @@
 | 部分 | 技术栈 | 规模 | 测试 |
 | --- | --- | --- | --- |
 | 记忆服务 `weimian_memory/` | Python 3.12 · FastAPI · httpx · SQLite（WAL） | 64 个 Python 文件，约 1.37 万行 | 45 个测试文件、370 个 pytest 用例，全部离线 |
-| 前端 `web/` | React 18 · TypeScript · Vite · Tailwind CSS | 84 个源文件 11926 行（其中游客模式 `web/src/guest/` 25 个文件 5501 行）+ 样式 586 行 | 31 个测试文件、201 个 vitest 用例 + `tsc --noEmit` |
+| 前端 `web/` | React 18 · TypeScript · Vite · Tailwind CSS | 85 个源文件 12187 行（其中游客模式 `web/src/guest/` 25 个文件 5516 行）+ 样式 586 行 | 36 个测试文件、238 个 vitest 用例 + `tsc --noEmit` |
 
 状态：个人项目，在自己的服务器上长期运行。这是脱敏后的展示版，不含任何真实聊天数据、密钥、数据库、备份和图片。
 
@@ -298,7 +298,7 @@ docker compose down
 cd web
 pnpm install
 pnpm typecheck      # tsc --noEmit
-pnpm test           # vitest run：31 个文件、201 个用例，不需要后端
+pnpm test           # vitest run：36 个文件、238 个用例，不需要后端
 pnpm dev            # 开发服务器，/api 代理到 WEIMIAN_HOME_URL
 VITE_GUEST_MODE=1 pnpm dev                      # 本地游客模式（或地址后加 ?guest=1）
 VITE_GUEST_MODE=1 WEIMIAN_WEB_BASE=./ pnpm build && npx vite preview
@@ -307,7 +307,7 @@ VITE_GUEST_MODE=1 WEIMIAN_WEB_BASE=./ pnpm build && npx vite preview
 ## 测试
 
 - **后端**：45 个测试文件、370 个 pytest 用例，全部离线。上游模型、向量和重排服务都用依赖注入换成假实现。
-- **前端**：31 个测试文件、201 个 vitest 用例，`tsc --noEmit` 零报错。覆盖范围：
+- **前端**：36 个测试文件、238 个 vitest 用例，`tsc --noEmit` 零报错。覆盖范围：
   - 桌面布局与外壳、聊天取消 / 刷新 / 轮次拆分、表情包上传、截图卡片；
   - 复习逻辑、情侣空间、健康、小金库；
   - 游客模式：本地数据与迁移、NDJSON 流式回复、模型接入（请求构造、SSE 解析、中文报错、密钥打码）；
